@@ -43,8 +43,8 @@ function chooseByAccuracy(candidates) {
 
   const best = scoreVal(candidates[0]);
   // How bad a move we allow when "missing", scaled by the accuracy setting.
-  // At 90% ~60cp, 70% ~180cp, 50% ~300cp, 30% ~420cp of allowed loss.
-  const maxLoss = Math.max(40, (100 - accuracy) * 6);
+  // At 90% ~120cp, 70% ~360cp, 50% ~600cp, 30% ~840cp of allowed loss.
+  const maxLoss = Math.max(80, (100 - accuracy) * 12);
   const minLoss = 15; // must be a real, noticeable mistake
 
   const alts = candidates.slice(1).map((c) => ({ uci: c.uci, loss: best - scoreVal(c) }));
