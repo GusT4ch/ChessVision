@@ -1,5 +1,5 @@
 // ChessVision service worker — cache-first offline shell, including the engine.
-const CACHE = 'chessvision-v12';
+const CACHE = 'chessvision-v13';
 const ASSETS = [
   './',
   './index.html',
