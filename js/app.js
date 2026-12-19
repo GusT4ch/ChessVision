@@ -72,6 +72,17 @@ function refresh(lastMove) {
   renderMoves();
 }
 
+// Refresh the automatic arrow after a position change. In accuracy mode it
+// points to the move the mode would actually play (which may be a deliberate
+// inaccuracy); otherwise it shows the engine's best move. Respects the
+// "Seta automática" toggle so it works when a piece is dragged, not only when
+// the hint button is pressed.
+function autoShow() {
+  if (!autoArrow || game.isGameOver()) return;
+  if (accuracyMode) showHint();
+  else analyze();
+}
+
 // English SAN -> Portuguese piece letters (N=C, Q=D, R=T, K=R; B stays B).
 const PT = { N: 'C', Q: 'D', R: 'T', K: 'R' };
 const pt = (san) => san.replace(/[NQRK]/g, (c) => PT[c]);
@@ -123,7 +134,7 @@ function tryMove(from, to, promo) {
   if (!made) return false;
   board.setArrow(null, null);
   refresh({ from, to });
-  if (autoArrow) analyze();
+  autoShow();
   return true;
 }
 
@@ -292,7 +303,7 @@ $('btn-undo').addEventListener('click', () => {
   const h = game.history({ verbose: true });
   const lm = h.length ? { from: h[h.length - 1].from, to: h[h.length - 1].to } : null;
   refresh(lm);
-  if (autoArrow) analyze();
+  autoShow();
 });
 
 $('btn-new').addEventListener('click', () => {
@@ -319,11 +330,15 @@ $('auto').addEventListener('change', (e) => {
 $('accmode').addEventListener('change', (e) => {
   accuracyMode = e.target.checked;
   $('accrow').classList.toggle('off', !accuracyMode);
+  accPick = null;
+  board.setArrow(null, null);
+  autoShow();
 });
 
 $('acc').addEventListener('input', (e) => {
   accuracy = parseInt(e.target.value, 10);
   $('accval').textContent = accuracy + '%';
+  accPick = null;
 });
 
 $('btn-loadfen').addEventListener('click', () => {
@@ -334,7 +349,7 @@ $('btn-loadfen').addEventListener('click', () => {
     game.load(fen);
     board.setArrow(null, null);
     refresh(null);
-    if (autoArrow) analyze();
+    autoShow();
   } catch (err) {
     alert('FEN inválido.');
   }
@@ -353,7 +368,7 @@ function flash(msg) {
 }
 
 // ---- Boot ----
-const BUILD = 'build v12 · acurácia';
+const BUILD = 'build v13 · acurácia';
 $('build').textContent = BUILD;
 refresh(null);
 engine.ready.then(() => {
