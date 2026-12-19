@@ -353,7 +353,7 @@ function flash(msg) {
 }
 
 // ---- Boot ----
-const BUILD = 'build v11 · acurácia';
+const BUILD = 'build v12 · acurácia';
 $('build').textContent = BUILD;
 refresh(null);
 engine.ready.then(() => {
