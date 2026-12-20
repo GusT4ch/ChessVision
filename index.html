@@ -70,12 +70,16 @@
     </label>
     <label class="opt">
       <input type="checkbox" id="accmode" />
-      Modo acurácia (ao “Jogar dica”)
+      Modo acurácia (dica e seta automática)
     </label>
-    <label class="opt range off" id="accrow">
-      <span>Acurácia — acerta <strong id="accval">70%</strong> dos lances</span>
-      <input type="range" id="acc" min="0" max="100" step="5" value="70" />
-    </label>
+    <div class="opt off" id="accrow">
+      <span>Nível <strong id="accval">Médio</strong></span>
+      <div class="segmented" id="acclevel" role="group" aria-label="Nível de acurácia">
+        <button type="button" class="seg" data-level="ruim">Ruim</button>
+        <button type="button" class="seg active" data-level="medio">Médio</button>
+        <button type="button" class="seg" data-level="bom">Bom</button>
+      </div>
+    </div>
     <div class="fenrow">
       <button id="btn-loadfen" class="btn ghost">Carregar FEN</button>
       <button id="btn-copyfen" class="btn ghost">Copiar FEN</button>
