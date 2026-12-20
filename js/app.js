@@ -17,11 +17,25 @@ const board = new BoardView($('board'), {
 let thinkMs = 1000; // time budget per analysis; keeps phones responsive
 let autoArrow = true;
 
-// Accuracy mode: when on, "Jogar dica" plays the best move only `accuracy`% of
-// the time; the rest of the time it plays a weaker candidate line instead.
+// Accuracy mode: when on, it plays the best move only `accuracy`% of the time;
+// the rest of the time it plays a weaker candidate line instead. Instead of a
+// fixed percentage, the user picks a level (ruim/medio/bom); each decision rolls
+// a random accuracy inside that level's range, so play feels less mechanical.
 let accuracyMode = false;
-let accuracy = 70; // percent
+const ACC_LEVELS = {
+  ruim: { label: 'Ruim', min: 60, max: 70 },
+  medio: { label: 'Médio', min: 75, max: 85 },
+  bom: { label: 'Bom', min: 85, max: 95 },
+};
+let accLevel = 'medio';
+let accuracy = 80; // effective percent for the current decision (rolled per move)
 const MULTIPV = 10; // how many candidate lines to request from the engine
+
+// Roll an accuracy percentage inside the selected level's range.
+function rollAccuracy() {
+  const r = ACC_LEVELS[accLevel] || ACC_LEVELS.medio;
+  return r.min + Math.floor(Math.random() * (r.max - r.min + 1));
+}
 
 // Engine scores (cp, from side-to-move perspective) as a single number, with
 // mates mapped to very large values so they compare correctly.
@@ -187,6 +201,7 @@ async function decideAccuracyMove(announce) {
   const res = await engine.analyze(fen, { movetime: thinkMs, multipv: MULTIPV });
   setThinking(false);
   if (!res || game.fen() !== fen) return null;
+  accuracy = rollAccuracy(); // roll a fresh accuracy within the chosen level
   const uci = chooseByAccuracy(res.candidates) || res.bestmove;
   accPick = { fen, uci, best: res.bestmove, candidates: res.candidates || [] };
   if (announce) flashAccuracy(accPick);
@@ -336,10 +351,17 @@ $('accmode').addEventListener('change', (e) => {
   autoShow();
 });
 
-$('acc').addEventListener('input', (e) => {
-  accuracy = parseInt(e.target.value, 10);
-  $('accval').textContent = accuracy + '%';
+$('acclevel').addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg');
+  if (!btn) return;
+  accLevel = btn.dataset.level;
+  for (const b of $('acclevel').querySelectorAll('.seg')) {
+    b.classList.toggle('active', b === btn);
+  }
+  $('accval').textContent = (ACC_LEVELS[accLevel] || ACC_LEVELS.medio).label;
   accPick = null;
+  board.setArrow(null, null);
+  autoShow();
 });
 
 $('btn-loadfen').addEventListener('click', () => {
@@ -369,7 +391,7 @@ function flash(msg) {
 }
 
 // ---- Boot ----
-const BUILD = 'build v14 · acurácia';
+const BUILD = 'build v15 · acurácia';
 $('build').textContent = BUILD;
 refresh(null);
 engine.ready.then(() => {
