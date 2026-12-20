@@ -43,8 +43,9 @@ function chooseByAccuracy(candidates) {
 
   const best = scoreVal(candidates[0]);
   // How bad a move we allow when "missing", scaled by the accuracy setting.
-  // At 90% ~120cp, 70% ~360cp, 50% ~600cp, 30% ~840cp of allowed loss.
-  const maxLoss = Math.max(80, (100 - accuracy) * 12);
+  // Floor of 130cp so a rare miss at 90-95% is still a bit more punishing.
+  // At 95% ~130cp, 90% ~130cp, 70% ~360cp, 50% ~600cp, 30% ~840cp of allowed loss.
+  const maxLoss = Math.max(130, (100 - accuracy) * 12);
   const minLoss = 15; // must be a real, noticeable mistake
 
   const alts = candidates.slice(1).map((c) => ({ uci: c.uci, loss: best - scoreVal(c) }));
@@ -368,7 +369,7 @@ function flash(msg) {
 }
 
 // ---- Boot ----
-const BUILD = 'build v13 · acurácia';
+const BUILD = 'build v14 · acurácia';
 $('build').textContent = BUILD;
 refresh(null);
 engine.ready.then(() => {
