@@ -50,6 +50,9 @@
     <button id="btn-flip" class="tool" aria-label="Girar tabuleiro">
       <svg viewBox="0 0 24 24"><path d="M7 4v16M7 20l-3-3M7 20l3-3M17 20V4M17 4l-3 3M17 4l3 3"/></svg><span>Girar</span>
     </button>
+    <button id="btn-setup" class="tool" aria-label="Montar posição">
+      <svg viewBox="0 0 24 24"><path d="M4 20h16M6 20V9l6-5 6 5v11M9 20v-5h6v5"/></svg><span>Montar</span>
+    </button>
     <button id="btn-hint" class="tool" aria-label="Mostrar dica">
       <svg viewBox="0 0 24 24"><path d="M5 19 19 5M19 5h-7M19 5v7"/></svg><span>Dica</span>
     </button>
@@ -86,6 +89,29 @@
     </div>
     <p class="build" id="build"></p>
   </details>
+
+  <div class="editor hidden" id="editor">
+    <div class="editor-head">
+      <strong>Montar posição</strong>
+      <span class="editor-hint">Escolha uma peça e toque nas casas</span>
+    </div>
+    <div class="palette" id="palette">
+      <div class="palette-row" data-color="w"></div>
+      <div class="palette-row" data-color="b"></div>
+    </div>
+    <div class="editor-opts">
+      <div class="segmented" id="turnsel" role="group" aria-label="Quem joga">
+        <button type="button" class="seg active" data-turn="w">Brancas jogam</button>
+        <button type="button" class="seg" data-turn="b">Pretas jogam</button>
+      </div>
+    </div>
+    <div class="editor-actions">
+      <button id="btn-ed-clear" class="btn ghost">Limpar</button>
+      <button id="btn-ed-start" class="btn ghost">Inicial</button>
+      <button id="btn-ed-cancel" class="btn ghost">Cancelar</button>
+      <button id="btn-ed-apply" class="btn primary">Analisar</button>
+    </div>
+  </div>
 
   <div class="toast" id="toast"></div>
 
