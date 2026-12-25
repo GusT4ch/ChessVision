@@ -3,10 +3,12 @@
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 
 export class BoardView {
-  constructor(root, { onUserMove, legalMovesFor }) {
+  constructor(root, { onUserMove, legalMovesFor, onEditSquare }) {
     this.root = root;
     this.onUserMove = onUserMove;         // (from, to) => boolean (accepted?)
     this.legalMovesFor = legalMovesFor;   // (square) => [toSquares]
+    this.onEditSquare = onEditSquare;     // (square) => void, used in edit mode
+    this.editMode = false;
     this.flipped = false;
     this.selected = null;
     this.position = null;                 // chess.js board() array
@@ -74,6 +76,12 @@ export class BoardView {
 
   flip() { this.flipped = !this.flipped; this._layout(); this._drawArrow(); }
 
+  setEditMode(on) {
+    this.editMode = !!on;
+    if (this._drag) { this._drag.el.classList.remove('dragging'); this._drag.el.style.transform = ''; this._drag = null; }
+    this._clearSelection();
+  }
+
   setPosition(boardArray, lastMove) {
     this.position = boardArray;
     this.lastMove = lastMove || null;
@@ -135,6 +143,7 @@ export class BoardView {
 
   _onDown(e, name) {
     e.preventDefault();
+    if (this.editMode) { this.onEditSquare?.(name); return; }
     const piece = this.squares[name].querySelector('.cv-piece');
 
     if (this.selected && this.selected !== name) {

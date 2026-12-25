@@ -12,6 +12,7 @@ const $ = (id) => document.getElementById(id);
 const board = new BoardView($('board'), {
   onUserMove: (from, to) => tryMove(from, to),
   legalMovesFor: (sq) => game.moves({ square: sq, verbose: true }).map((m) => m.to),
+  onEditSquare: (sq) => paintSquare(sq),
 });
 
 let thinkMs = 1000; // time budget per analysis; keeps phones responsive
@@ -383,6 +384,165 @@ $('btn-copyfen').addEventListener('click', async () => {
   catch { prompt('FEN:', game.fen()); }
 });
 
+// ---- Position editor ("Montar posição") ----
+// Lets the user place/remove any pieces to build a custom position, then loads
+// it into the game so the engine analyses it like any other position.
+let editing = false;
+const editorSquares = {}; // square name -> { type, color } | absent
+let editorTurn = 'w';
+let brush = { type: 'p', color: 'w' }; // null means eraser
+const PIECE_ORDER = ['k', 'q', 'r', 'b', 'n', 'p'];
+
+function buildPalette() {
+  const pal = $('palette');
+  for (const row of pal.querySelectorAll('.palette-row')) {
+    const color = row.dataset.color;
+    let html = '';
+    for (const type of PIECE_ORDER) {
+      html += `<button type="button" class="pbtn" data-color="${color}" data-type="${type}"
+        style="background-image:url(pieces/${color}${type.toUpperCase()}.svg)"
+        aria-label="${color === 'w' ? 'branca' : 'preta'} ${type}"></button>`;
+    }
+    if (color === 'b') html += '<button type="button" class="pbtn erase" data-erase="1" aria-label="apagar">⌫</button>';
+    row.innerHTML = html;
+  }
+  pal.addEventListener('click', (e) => {
+    const btn = e.target.closest('.pbtn');
+    if (!btn) return;
+    brush = btn.dataset.erase ? null : { type: btn.dataset.type, color: btn.dataset.color };
+    for (const b of pal.querySelectorAll('.pbtn')) b.classList.toggle('active', b === btn);
+  });
+  setDefaultBrush();
+}
+
+function setDefaultBrush() {
+  const first = $('palette').querySelector('.pbtn[data-type="p"][data-color="w"]');
+  if (first) { brush = { type: 'p', color: 'w' }; first.classList.add('active'); }
+}
+
+function editorBoardArray() {
+  const arr = Array.from({ length: 8 }, () => Array(8).fill(null));
+  for (const name in editorSquares) {
+    const p = editorSquares[name];
+    if (!p) continue;
+    const f = name.charCodeAt(0) - 97;
+    const r = 8 - parseInt(name[1], 10);
+    arr[r][f] = { type: p.type, color: p.color };
+  }
+  return arr;
+}
+
+function renderEditor() { board.setPosition(editorBoardArray(), null); }
+
+function loadEditorFromGame() {
+  for (const k in editorSquares) delete editorSquares[k];
+  const b = game.board();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const c = b[r][f];
+    if (c) editorSquares[String.fromCharCode(97 + f) + (8 - r)] = { type: c.type, color: c.color };
+  }
+}
+
+function paintSquare(name) {
+  if (!editing) return;
+  if (brush === null) delete editorSquares[name];
+  else editorSquares[name] = { type: brush.type, color: brush.color };
+  renderEditor();
+}
+
+function setEditorTurn(t) {
+  editorTurn = t;
+  for (const b of $('turnsel').querySelectorAll('.seg')) b.classList.toggle('active', b.dataset.turn === t);
+}
+
+function enterEditor() {
+  editing = true;
+  loadEditorFromGame();
+  setEditorTurn(game.turn());
+  board.setArrow(null, null);
+  board.setEditMode(true);
+  document.body.classList.add('editing');
+  $('editor').classList.remove('hidden');
+  $('status').textContent = 'Montando posição…';
+  renderEditor();
+}
+
+function exitEditor() {
+  editing = false;
+  board.setEditMode(false);
+  document.body.classList.remove('editing');
+  $('editor').classList.add('hidden');
+}
+
+function buildEditorFen() {
+  const rows = [];
+  for (let rank = 8; rank >= 1; rank--) {
+    let row = '', empty = 0;
+    for (let f = 0; f < 8; f++) {
+      const p = editorSquares[String.fromCharCode(97 + f) + rank];
+      if (!p) { empty++; continue; }
+      if (empty) { row += empty; empty = 0; }
+      row += p.color === 'w' ? p.type.toUpperCase() : p.type.toLowerCase();
+    }
+    if (empty) row += empty;
+    rows.push(row);
+  }
+  return rows.join('/') + ' ' + editorTurn + ' - - 0 1';
+}
+
+function validateEditor() {
+  let wk = 0, bk = 0;
+  for (const name in editorSquares) {
+    const p = editorSquares[name];
+    if (p.type === 'k') { if (p.color === 'w') wk++; else bk++; }
+    if (p.type === 'p' && (name[1] === '1' || name[1] === '8')) {
+      return 'Peões não podem ficar na 1ª ou 8ª fileira.';
+    }
+  }
+  if (wk !== 1 || bk !== 1) return 'Coloque exatamente um rei de cada cor.';
+  return null;
+}
+
+function applyEditor() {
+  const problem = validateEditor();
+  if (problem) { flash(problem); return; }
+  const fen = buildEditorFen();
+  try {
+    new Chess(fen); // validates; throws on illegal position
+    game.load(fen);
+  } catch (err) {
+    flash('Posição inválida (o rei de quem não joga pode estar em xeque).');
+    return;
+  }
+  exitEditor();
+  accPick = null;
+  board.setArrow(null, null);
+  refresh(null);
+  clearAnalysis('Analisando posição montada…');
+  autoShow();
+}
+
+$('btn-setup').addEventListener('click', () => { editing ? exitEditor() : enterEditor(); });
+$('btn-ed-cancel').addEventListener('click', () => { exitEditor(); refresh(null); updateStatus(); });
+$('btn-ed-apply').addEventListener('click', () => applyEditor());
+$('btn-ed-clear').addEventListener('click', () => { for (const k in editorSquares) delete editorSquares[k]; renderEditor(); });
+$('btn-ed-start').addEventListener('click', () => {
+  const t = new Chess();
+  for (const k in editorSquares) delete editorSquares[k];
+  const b = t.board();
+  for (let r = 0; r < 8; r++) for (let f = 0; f < 8; f++) {
+    const c = b[r][f];
+    if (c) editorSquares[String.fromCharCode(97 + f) + (8 - r)] = { type: c.type, color: c.color };
+  }
+  setEditorTurn('w');
+  renderEditor();
+});
+$('turnsel').addEventListener('click', (e) => {
+  const btn = e.target.closest('.seg');
+  if (btn) setEditorTurn(btn.dataset.turn);
+});
+buildPalette();
+
 function flash(msg) {
   const t = $('toast');
   t.textContent = msg;
@@ -391,7 +551,7 @@ function flash(msg) {
 }
 
 // ---- Boot ----
-const BUILD = 'build v15 · acurácia';
+const BUILD = 'build v16 · acurácia';
 $('build').textContent = BUILD;
 refresh(null);
 engine.ready.then(() => {
